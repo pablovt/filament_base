@@ -1,0 +1,60 @@
+version: "3.9"
+
+services:
+  php:
+    build:
+      context: .
+      target: dev
+    container_name: app-espaco-jh-php
+    ports:
+      - "8080:8080"       # Laravel via FrankenPHP
+      - "2019:2019"       # Admin do Caddy (healthcheck)
+    environment:
+      SERVER_NAME: ":8080"
+      APP_ENV: "dev"
+      XDEBUG_MODE: "off"  # mude para "debug" quando precisar
+      XDEBUG_CLIENT_HOST: "host.docker.internal"
+      XDEBUG_CLIENT_PORT: "9003"
+    volumes:
+      - ./app:/app                # << seu código Laravel visível no host
+      - ./.composer:/root/.composer/cache
+      - ./frankenphp/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      node:
+        condition: service_started   # opcional (padrão)
+      mysql:
+        condition: service_healthy   # espera o healthcheck do MySQL
+
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: app
+      MYSQL_USER: app
+      MYSQL_PASSWORD: app
+      MYSQL_ROOT_PASSWORD: root
+    command: --default-authentication-plugin=mysql_native_password --sql-mode=""
+    ports:
+      - "3306:3306"       # (opcional, só se quiser conectar por DBeaver/Heidi do host)
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+
+  node:
+    image: node:22-alpine
+    container_name: app-espaco-jh-node
+    working_dir: /app
+    command: sh -lc "npm install && npm run dev"
+    ports:
+      - "5173:5173"       # Vite HMR
+    volumes:
+      - ./app:/app
+    environment:
+      - CHOKIDAR_USEPOLLING=true  # melhora hot reload em alguns hosts
+
+volumes:
+  mysql-data:
