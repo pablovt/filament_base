@@ -1,0 +1,20 @@
+{
+  # admin API do caddy fica em 2019
+  # debug
+}
+
+:8080 {
+  root * /app/public
+  encode zstd gzip
+
+  route {
+    php_server
+    file_server
+  }
+
+  # Redirecionar tudo que não existir para index.php (Laravel)
+  @notFile {
+    not file
+  }
+  rewrite @notFile /index.php
+}
